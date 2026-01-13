@@ -1,0 +1,45 @@
+services:
+  api-test:
+    container_name: api-test
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /usr/src/app
+    environment:
+      - DB_HOST=db-test
+      - DB_PORT=5432
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=postgres
+      - DB_DATABASE=db-test
+    depends_on:
+      db-test:
+        condition: service_healthy
+    networks:
+      - network-test
+    command: >
+      sh -c "
+        rm -rf dist &&
+        npm run build &&
+        npm run typeorm -- migration:run &&
+        npm run test:e2e:cov
+      "
+
+  db-test:
+    image: postgres:16.2
+    container_name: db-test
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=db-test
+    networks:
+      - network-test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d db-test"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+networks:
+  network-test:
+    driver: bridge
+
